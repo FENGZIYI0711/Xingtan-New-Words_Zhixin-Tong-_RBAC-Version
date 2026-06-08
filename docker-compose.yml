@@ -1,0 +1,94 @@
+# RBAC — 一键 Docker 部署
+# 使用：在「RBAC_project」目录执行 docker compose up -d --build
+
+name: xingtan-zhike
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: xt-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      MYSQL_DATABASE: ${DB_NAME:-S-Tchat}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    ports:
+      - "${MYSQL_PUBLISH_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # 按文件名顺序自动导入（仅首次初始化空数据卷时执行）
+      - ./file/sql/init_base_schema.sql:/docker-entrypoint-initdb.d/01_init_base_schema.sql:ro
+      - ./file/sql/migration_add_friend_table.sql:/docker-entrypoint-initdb.d/02_migration_add_friend_table.sql:ro
+      - ./file/sql/migration_add_rooms.sql:/docker-entrypoint-initdb.d/03_migration_add_rooms.sql:ro
+      - ./file/sql/migration_add_room_no.sql:/docker-entrypoint-initdb.d/04_migration_add_room_no.sql:ro
+      - ./file/sql/migration_fill_room_no.sql:/docker-entrypoint-initdb.d/05_migration_fill_room_no.sql:ro
+      - ./file/sql/migration_add_notice_column.sql:/docker-entrypoint-initdb.d/06_migration_add_notice_column.sql:ro
+      - ./file/sql/migration_rbac_file_system.sql:/docker-entrypoint-initdb.d/07_migration_rbac_file_system.sql:ro
+      - ./file/sql/migration_file_resource_acl.sql:/docker-entrypoint-initdb.d/08_migration_file_resource_acl.sql:ro
+      - ./file/sql/migration_file_share_and_recycle.sql:/docker-entrypoint-initdb.d/09_migration_file_share_and_recycle.sql:ro
+      - ./migration_audit_chain.sql:/docker-entrypoint-initdb.d/10_migration_audit_chain.sql:ro
+      - ./docker/mysql-init/sql/11_seed_admin_bcrypt.sql:/docker-entrypoint-initdb.d/11_seed_admin_bcrypt.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: xt-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-S-Tchat}
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-DockerDevJwtSecret2026ChangeMe!!}
+      AUDIT_CHAIN_SECRET: ${AUDIT_CHAIN_SECRET:-ChangeMeAuditSecret2026!!}
+      SERVER_SSL_ENABLED: "false"
+      MAIL_HOST: ${MAIL_HOST:-smtp.qq.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      LOGIN_MAX_FAILED_ATTEMPTS: ${LOGIN_MAX_FAILED_ATTEMPTS:-5}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      TZ: Asia/Shanghai
+    volumes:
+      - upload_data:/root/springboot_files
+    expose:
+      - "8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/ping || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VUE_APP_API_BASE_URL: /api
+    container_name: xt-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PUBLISH_PORT:-80}:80"
+
+volumes:
+  mysql_data:
+  upload_data:

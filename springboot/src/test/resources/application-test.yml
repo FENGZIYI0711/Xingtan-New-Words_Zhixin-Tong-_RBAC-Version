@@ -1,0 +1,50 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb-${random.uuid};MODE=MySQL;NON_KEYWORDS=USER
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  main:
+    allow-circular-references: true
+  h2:
+    console:
+      enabled: false
+  mail:
+    host: localhost
+    port: 2525
+    username: test
+    password: test
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.websocket.servlet.WebSocketServletAutoConfiguration
+
+server:
+  ssl:
+    enabled: false
+
+security:
+  jwt:
+    secret: TestJwtSecretKeyForTesting2026!!
+  login:
+    max-failed-attempts: 5
+    lock-minutes: 15
+
+audit:
+  chain:
+    secret: TestAuditChainSecret2026!
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.example.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true
+  support-methods-arguments: true
+  params: count=countSql

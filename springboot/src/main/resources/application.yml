@@ -1,0 +1,66 @@
+# ────────── HTTPS / mTLS 配置 ──────────
+# 开发环境可以设置 SERVER_SSL_ENABLED=false 关闭 HTTPS
+server:
+  port: 8081
+  ssl:
+    enabled: ${SERVER_SSL_ENABLED:false}
+    key-store: ${SSL_KEY_STORE:classpath:keystore.p12}
+    key-store-password: ${SSL_KEY_STORE_PASSWORD:changeit}
+    key-store-type: PKCS12
+    key-alias: ${SSL_KEY_ALIAS:server}
+    # mTLS 双向认证：want=请求客户端证书但不强制，need=强制要求
+    client-auth: ${SSL_CLIENT_AUTH:none}
+    trust-store: ${SSL_TRUST_STORE:classpath:truststore.p12}
+    trust-store-password: ${SSL_TRUST_STORE_PASSWORD:changeit}
+    trust-store-type: PKCS12
+
+# 审计哈希链密钥（至少16位，部署时通过环境变量注入）
+audit:
+  chain:
+    secret: ${AUDIT_CHAIN_SECRET:ChangeMeAuditSecret2026!!}
+
+# 数据库配置
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:S-Tchat}?useUnicode=true&characterEncoding=utf-8&allowMultiQueries=true&useSSL=false&serverTimezone=GMT%2b8&allowPublicKeyRetrieval=true
+  main:
+    allow-circular-references: true
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    port: ${MAIL_PORT:587}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+  login:
+    max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
+    lock-minutes: ${LOGIN_LOCK_MINUTES:15}
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.example.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true
+  support-methods-arguments: true
+  params: count=countSql

@@ -1,0 +1,19 @@
+# 杏坛新语智课交流厅 — 后端 Spring Boot
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS build
+WORKDIR /build
+COPY springboot/pom.xml .
+RUN mvn -B -q dependency:go-offline
+COPY springboot/src ./src
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+RUN apk add --no-cache wget \
+    && mkdir -p /root/springboot_files/rbac
+COPY --from=build /build/target/*.jar /app/app.jar
+VOLUME ["/root/springboot_files"]
+EXPOSE 8081
+ENV JAVA_OPTS="-Xms256m -Xmx768m"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:8081/ping || exit 1
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

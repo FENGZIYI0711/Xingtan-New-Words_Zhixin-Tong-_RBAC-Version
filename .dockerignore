@@ -1,0 +1,11 @@
+**/.git
+**/.idea
+**/.vs
+**/.vscode
+**/node_modules
+**/target
+**/*.md
+demo
+*.pdf
+client.p12
+client.cer
